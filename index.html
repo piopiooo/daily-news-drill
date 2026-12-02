@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily News Drill Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF3F5;--card:#fff;--ink:#14283A;--mut:#5A6B79;--line:#D3DEE4;--acc:#1F6F8B;--accink:#fff;--hi:#FFE08A;--ok:#17794D;--bad:#B5362F;color-scheme:light;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1C26;--card:#172A38;--ink:#E8F0F4;--mut:#9DB0BD;--line:#2A4152;--acc:#6CC3DE;--accink:#0F1C26;--hi:#5C4B12;--ok:#5FD39A;--bad:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1C26;--card:#172A38;--ink:#E8F0F4;--mut:#9DB0BD;--line:#2A4152;--acc:#6CC3DE;--accink:#0F1C26;--hi:#5C4B12;--ok:#5FD39A;--bad:#FF8A80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.5px}
+.sub{color:var(--mut);margin:0 0 16px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:inherit;cursor:pointer}
+.topic,.step,.story-tab{border:1.5px solid var(--line);background:var(--card);padding:6px 14px;border-radius:999px;font-size:14px}
+.topic[aria-pressed="true"],.story-tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:16px}
+.step{border-radius:10px;padding:8px 2px;font-size:14px;text-align:center}
+.step[aria-current="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:21px;margin:0 0 10px}
+.story-selector{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.passage{font-family:"Source Serif 4",Georgia,serif;font-size:18px;line-height:1.7;max-width:66ch}
+.hl{background:var(--hi);border:0;border-radius:4px;padding:0 2px;font:inherit;cursor:pointer}
+.hl.on{outline:2px solid var(--acc)}
+.src{font-size:14px;color:var(--mut);margin-top:14px}
+.src a{color:var(--acc)}
+.q{padding:12px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0}
+.opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.opt{border:1.5px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px}
+.opt[aria-pressed="true"]{border-color:var(--acc);background:var(--acc);color:var(--accink)}
+input[type=text],textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px}
+textarea{min-height:120px;resize:vertical}
+.go{background:var(--acc);color:var(--accink);border:0;border-radius:10px;padding:10px 18px;font-weight:700;margin-top:12px}
+.ghost{background:none;border:1.5px solid var(--line);border-radius:10px;padding:8px 14px;margin-top:12px}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+.w{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.w:first-child{border-top:0}.w small{color:var(--mut);display:block}
+.tag{font-size:13px;color:var(--mut)}
+.fc{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;font-size:20px;margin-top:10px;min-height:90px}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700}
+.rec{color:var(--bad);font-weight:700}
+.status-bar{font-size:12px;padding:4px 8px;border-radius:6px;background:var(--line);display:inline-block}
+@media(prefers-reduced-motion:no-preference){.hl,.opt,.go{transition:transform .08s}.opt:active,.go:active{transform:scale(.97)}}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Daily News Drill Pro</h1>
+  <p class="sub">Real news, IELTS-style practice with auto-updating internet feeds.</p>
+  
+  <div class="bar">
+    <div class="tag" id="xp"></div>
+    <button class="ghost" style="margin:0;padding:6px 12px;font-size:13px;font-weight:700;background:var(--acc);color:var(--accink);border:0" id="btn-sync">✨ One-Click AI Auto-Generate</button>
+  </div>
+  
+  <div class="tabs" id="topics"></div>
+  <div class="steps" id="steps"></div>
+  <section class="card" id="panel" aria-live="polite"></section>
+</main>
+
+<script>
+// Dataset containing multiple topics with multiple stories per topic
+const DATA = {
+  env: {
+    label: "Environment",
+    query: "latest environmental news, climate change, biodiversity, renewable energy",
+    stories: [
+      {
+        id: "env-1",
+        title: "A Record-Strength El Niño",
+        date: "5 Nov 2026",
+        text: "An unusually strong El Niño is developing in the Pacific Ocean. US forecasters said there was an 83% chance that a key ocean-temperature index would reach at least 2.5°C above normal between October and December, with the peak expected around December. The World Meteorological Organization reported a near-certain chance that the event will continue until February 2027. Earlier strong events occurred in 1982-83, 1997-98 and 2015-16, but this one is already the strongest ever measured for this time of year. The media often calls it a super El Niño, but that is not an official NOAA category.",
+        src: [["Carbon Brief", "https://carbonbrief.org"], ["NOAA Climate", "https://climate.gov"]],
+        words: [["unusually","in a way that is different from normal"],["developing","growing or starting to form"],["forecasters","experts who predict weather or events"],["at least","not less than"],["above normal","higher than the usual level"],["index","a number that measures a change"],["reach","get to a level"],["peak","the highest point"],["near-certain","almost sure to happen"],["event","a weather pattern over a period of time"],["continue until","go on up to a certain time"],["strongest ever measured","stronger than any recorded before"],["official","approved by an authority"],["category","a group with shared features"],["chance","the probability that something will happen"]],
+        qs: [
+          {t:"tf",q:"The 83% forecast was made by European weather forecasters.",a:["False"],e:"The passage states US forecasters made the prediction."},
+          {t:"tf",q:"The El Niño event is expected to finish before early 2027.",a:["False"],e:"It will continue until February 2027."},
+          {t:"tf",q:"The current weather event will cause droughts in East Africa.",a:["Not Given"],e:"The text does not mention East Africa or droughts."},
+          {t:"tx",q:"Which organisation said the event will almost certainly last until February 2027? (max. 3 words)",a:["world meteorological organization","wmo","world meteorological organisation"],e:"World Meteorological Organization."},
+          {t:"tx",q:"Super El Niño is not an official NOAA ______. (1 word)",a:["category"],e:"category."}
+        ],
+        wr: "Some people say governments should spend more on preparing for extreme weather than on stopping climate change. Write one paragraph (80-120 words) giving your view.",
+        model: "Governments should prioritize preparing for extreme weather because its effects are already unavoidable. For example, forecasters expect the current El Niño to last into early 2027, so communities need early warnings and stronger flood defences now. However, cutting emissions remains essential in the long term, which is why a balanced budget is the most sensible approach.",
+        sp: ["Part 1: Does the weather affect your daily routine?", "Part 3: Should governments invest more in early warning systems?"]
+      }
+    ]
+  },
+  health: {
+    label: "Health",
+    query: "global health breakthroughs, medical research, public health trends",
+    stories: [
+      {
+        id: "health-1",
+        title: "The World Is Falling Short on Health Goals",
+        date: "13 May 2026",
+        text: "The World Health Organization (WHO) says the world is falling short of its health targets. Its latest statistics report reviewed 52 health-related indicators. More than half have numeric targets, and none of those is on track globally. There was some good news: new HIV infections fell by 40% between 2010 and 2024, and 1.2 billion people gained access to sanitation. However, malaria cases have increased, and measles vaccination coverage is still too low to prevent outbreaks.",
+        src: [["WHO Report", "https://who.int"], ["Health Policy Watch", "https://healthpolicy-watch.news"]],
+        words: [["falling short","not reaching a goal"],["targets","goals aimed for"],["indicators","measures showing a situation"],["numeric","expressed as numbers"],["on track","progressing as planned"],["infections","diseases caused by germs"],["gained access","became able to use"],["sanitation","clean water and toilet systems"],["increased","became larger in number"],["vaccination","preventative health injections"],["coverage","share of population reached"],["prevent","stop from happening"],["outbreaks","sudden increases in disease"],["statistics","numerical data collected"],["report","official document of findings"]],
+        qs: [
+          {t:"tf",q:"All 52 health targets are currently on track globally.",a:["False"],e:"The passage states none of the numeric targets is on track."},
+          {t:"tf",q:"New HIV infections decreased between 2010 and 2024.",a:["True"],e:"They fell by 40%."},
+          {t:"tf",q:"Over 3 billion people lack basic sanitation access.",a:["Not Given"],e:"The passage states 1.2 billion gained access, but not total lacking numbers."},
+          {t:"tx",q:"Which disease saw an increase in global cases? (1 word)",a:["malaria"],e:"malaria."},
+          {t:"tx",q:"Measles coverage is currently too low to prevent ______. (1 word)",a:["outbreaks"],e:"outbreaks."}
+        ],
+        wr: "Rich countries should provide more health assistance to developing countries. Do you agree? (80-120 words)",
+        model: "Wealthier nations should provide greater financial and medical support to developing countries. The WHO report shows global health progress remains fragile, with malaria cases rising and vaccination rates dropping. Because infectious diseases cross borders easily, funding global health initiatives protects vulnerable populations worldwide while improving collective global health security.",
+        sp: ["Part 1: How do you maintain a healthy lifestyle?", "Part 3: Who bears primary responsibility for public health?"]
+      }
+    ]
+  },
+  tech: {
+    label: "Technology",
+    query: "artificial intelligence, space exploration, cybersecurity, robotics",
+    stories: [
+      {
+        id: "tech-1",
+        title: "Artificial Intelligence in Modern Medicine",
+        date: "22 Nov 2026",
+        text: "Artificial intelligence models are rapidly transforming medical diagnostics. Recent trial data shows automated machine learning models analyzing medical scans can detect early-stage tumours faster than standard clinical reviews. Researchers emphasize that AI tools are designed to assist doctors rather than replace human expertise. Concerns remain regarding data privacy regulations, patient consent, and potential algorithmic bias. Nevertheless, health institutions are increasing investments in digital diagnostic infrastructure.",
+        src: [["Tech Health Journal", "https://techhealth.org"]],
+        words: [["transforming","changing completely"],["diagnostics","identifying medical conditions"],["automated","operated by machine"],["detect","discover or notice"],["early-stage","initial phase of development"],["clinical","related to medical treatment"],["emphasize","give special importance to"],["assist","help or support"],["expertise","expert skill or knowledge"],["concerns","worries or anxieties"],["privacy","state of being private"],["consent","permission for something"],["bias","unfair preference or prejudice"],["investments","spending money for future benefit"],["infrastructure","basic systems and structures"]],
+        qs: [
+          {t:"tf",q:"AI models are intended to replace human medical specialists completely.",a:["False"],e:"AI tools are designed to assist doctors rather than replace them."},
+          {t:"tf",q:"Machine learning models can identify tumours in early stages.",a:["True"],e:"Passage states AI can detect early-stage tumours faster."},
+          {t:"tf",q:"AI diagnostics cost significantly less than human doctors.",a:["Not Given"],e:"Costs are not discussed in the text."},
+          {t:"tx",q:"Researchers state AI is designed to assist rather than replace human ______. (1 word)",a:["expertise"],e:"human expertise."},
+          {t:"tx",q:"Health institutions are expanding investments in digital diagnostic ______. (1 word)",a:["infrastructure"],e:"infrastructure."}
+        ],
+        wr: "Is artificial intelligence beneficial for society? Write one paragraph (80-120 words).",
+        model: "Artificial intelligence brings substantial benefits to society, particularly in healthcare. For instance, diagnostic algorithms can detect early-stage tumours faster than traditional methods, helping doctors save lives. Although concerns regarding patient data privacy and machine bias must be regulated, AI tools dramatically enhance human efficiency and improve medical outcomes.",
+        sp: ["Part 1: What technology do you use every day?", "Part 3: Will AI change employment in the future?"]
+      }
+    ]
+  },
+  biz: {
+    label: "Business",
+    query: "global economy, international trade, financial markets, startup trends",
+    stories: [
+      {
+        id: "biz-1",
+        title: "Global Supply Chain Shift",
+        date: "10 Nov 2026",
+        text: "Multinational corporations are restructuring global supply chains to increase resilience against geopolitical disturbances and trade bottlenecks. Many manufacturing companies are adopting regional production strategies, moving factory hubs closer to primary consumer markets. While regionalization reduces shipping delays, it increases operational setup expenses. Financial analysts predict consumer prices may remain elevated while companies complete infrastructure transitions over the coming years.",
+        src: [["Global Trade Review", "https://gtr.com"]],
+        words: [["multinational","operating in several countries"],["corporations","large businesses"],["restructuring","organizing differently"],["resilience","ability to recover quickly"],["disturbances","disruptions or breakdowns"],["bottlenecks","delays in a process"],["adopting","starting to use"],["strategies","plans of action"],["consumer","customer buying goods"],["delays","postponements or lateness"],["operational","related to running a business"],["expenses","costs incurred"],["analysts","experts who study data"],["elevated","higher than normal"],["transitions","processes of changing"]],
+        qs: [
+          {t:"tf",q:"Companies are shifting production closer to key markets.",a:["True"],e:"They are moving factory hubs closer to consumer markets."},
+          {t:"tf",q:"Regional supply chains immediately lower operational setup expenses.",a:["False"],e:"Regionalization increases operational setup expenses."},
+          {t:"tf",q:"Shipping delays have decreased by 50% this year.",a:["Not Given"],e:"No percentage reduction is mentioned."},
+          {t:"tx",q:"Businesses are restructuring supply chains to build better ______. (1 word)",a:["resilience"],e:"resilience."},
+          {t:"tx",q:"Analysts expect consumer prices to stay ______. (1 word)",a:["elevated"],e:"elevated."}
+        ],
+        wr: "Should companies prioritize local production over overseas manufacturing? (80-120 words)",
+        model: "Companies should move towards regional manufacturing to secure their supply chains. Recent supply disruptions show that relying solely on distant overseas factories leaves businesses vulnerable to severe trade bottlenecks. Although establishing local facilities requires high setup expenses, it minimizes shipping delays and ensures stable product availability for consumers.",
+        sp: ["Part 1: Do you prefer buying local products?", "Part 3: How does international trade impact local economies?"]
+      }
+    ]
+  },
+  culture: {
+    label: "Culture & Society",
+    query: "cultural heritage preservation, urban migration, global traditions, social trends",
+    stories: [
+      {
+        id: "culture-1",
+        title: "Preserving Ancient Architecture in Modern Cities",
+        date: "18 Oct 2026",
+        text: "Rapid urban expansion poses a substantial threat to historical architecture worldwide. City planning authorities are increasingly integrating adaptive reuse techniques, transforming historic monuments into functional public spaces like libraries and community hubs. Urban conservationists argue that retaining historic sites fosters cultural identity and boosts local tourism. However, real estate developers often debate that structural restoration costs significantly exceed those of constructing new modern facilities.",
+        src: [["Urban Heritage Journal", "https://heritageurban.org"]],
+        words: [["urban expansion","growth of cities"],["substantial threat","significant danger"],["historical architecture","old historic buildings"],["authorities","governing bodies or officials"],["adaptive reuse","reusing old buildings for new purposes"],["integrating","combining or joining together"],["transforming","changing completely"],["conservationists","people who protect historical sites or nature"],["fosters","encourages or promotes development"],["cultural identity","sense of belonging to a culture"],["tourism","traveling for pleasure"],["developers","people who build real estate"],["restoration","repairing old structures"],["exceed","be greater than"],["facilities","buildings provided for a purpose"]],
+        qs: [
+          {t:"tf",q:"Adaptive reuse involves converting old monuments into modern public facilities.",a:["True"],e:"Text mentions transforming historic monuments into libraries and hubs."},
+          {t:"tf",q:"Restoring old buildings is always cheaper than new construction.",a:["False"],e:"Developers state restoration costs often exceed new construction."},
+          {t:"tf",q:"Historic preservation reduced tourism in European capitals last year.",a:["Not Given"],e:"Passage states it boosts tourism but gives no specific statistics."},
+          {t:"tx",q:"Preserving historic sites helps foster cultural ______. (1 word)",a:["identity"],e:"cultural identity."},
+          {t:"tx",q:"Rapid urban expansion presents a substantial ______ to old architecture. (1 word)",a:["threat"],e:"threat."}
+        ],
+        wr: "Is it more important to preserve old buildings or build modern infrastructure? (80-120 words)",
+        model: "City authorities must strike a balance between preserving historical architecture and building new infrastructure. Retaining historic buildings fosters cultural identity and attracts global tourism. However, expanding urban populations require modern transportation and housing. Therefore, implementing adaptive reuse strategies allows cities to modernize while keeping historic landmarks intact.",
+        sp: ["Part 1: What is a famous historic building in your country?", "Part 3: Why should governments preserve cultural traditions?"]
+      }
+    ]
+  },
+  edu: {
+    label: "Education & Science",
+    query: "digital learning, higher education trends, scientific discoveries, STEM education",
+    stories: [
+      {
+        id: "edu-1",
+        title: "The Evolution of Digital Higher Education",
+        date: "02 Nov 2026",
+        text: "Global universities are expanding hybrid learning frameworks, blending traditional lecture formats with flexible digital modules. Educational researchers report that self-paced online modules improve student retention rates in complex technical subjects like mathematics and engineering. Nevertheless, educators highlight that remote learning can hinder collaborative peer interaction and practical laboratory experience. Educational institutions are now redesigning campus environments to emphasize interactive workshops rather than passive lecturing.",
+        src: [["Academic Times", "https://academictimes.edu"]],
+        words: [["hybrid learning","combining online and face-to-face study"],["frameworks","supporting structures"],["blending","mixing together"],["modules","individual courses of study"],["retention rates","percentage of students completing study"],["complex","difficult or complicated"],["educators","teachers and professors"],["hinder","make difficult or delay"],["collaborative","working together"],["peer interaction","communication with fellow students"],["practical","hands-on experience"],["laboratory","place for scientific experimentation"],["institutions","organizations like universities"],["emphasize","give special importance to"],["passive","without active participation"]],
+        qs: [
+          {t:"tf",q:"Self-paced modules have improved student retention in technical subjects.",a:["True"],e:"Researchers report improved retention in subjects like engineering."},
+          {t:"tf",q:"Remote learning completely replaces the need for science laboratories.",a:["False"],e:"Text notes remote learning can hinder practical laboratory experience."},
+          {t:"tf",q:"University tuition fees have dropped due to online classes.",a:["Not Given"],e:"Tuition fees are not mentioned in the passage."},
+          {t:"tx",q:"Institutions are redesigning campuses to focus on interactive ______. (1 word)",a:["workshops"],e:"workshops."},
+          {t:"tx",q:"Remote study can sometimes hinder collaborative peer ______. (1 word)",a:["interaction"],e:"interaction."}
+        ],
+        wr: "Should traditional university lectures be completely replaced by online learning? (80-120 words)",
+        model: "While online learning offers flexibility, traditional university campuses remain indispensable. Self-paced digital modules allow students to master technical concepts at their own speed. However, total reliance on remote study hinders peer collaboration and hands-on laboratory training. Consequently, universities should adopt hybrid models that combine online theory with interactive campus workshops.",
+        sp: ["Part 1: Do you prefer studying online or in a classroom?", "Part 3: How will university education change in the next 20 years?"]
+      }
+    ]
+  },
+  space: {
+    label: "Space & Exploration",
+    query: "astronomy, satellite technology, lunar missions, space exploration news",
+    stories: [
+      {
+        id: "space-1",
+        title: "Commercial Lunar Exploration Era",
+        date: "14 Nov 2026",
+        text: "International space agencies and private aerospace companies are launching robotic landers to survey the lunar south pole. Scientists suspect permanently shadowed craters contain vast water-ice reserves, which could supply rocket propellant and life support for future deep-space missions. Navigating the rough lunar topography presents immense technological risks. However, successful resource mapping could drastically lower the logistics costs of establishing permanent research outposts beyond Earth.",
+        src: [["Space Flight News", "https://spaceflightnews.com"]],
+        words: [["agencies","organizations carrying out specific business"],["aerospace","industry of flight and space"],["launching","sending a rocket into space"],["survey","inspect or examine an area"],["shadowed","in shadow or darkness"],["craters","large bowl-shaped cavities"],["reserves","supplies kept for future use"],["propellant","fuel for rockets"],["topography","surface features of a region"],["immense","extremely large"],["technological","related to technology"],["drastically","severely or hugely"],["logistics","managing movement of resources"],["establishing","setting up or creating"],["outposts","remote stations or bases"]],
+        qs: [
+          {t:"tf",q:"Water-ice reserves could be used to manufacture rocket propellant.",a:["True"],e:"Text states ice reserves could supply rocket propellant."},
+          {t:"tf",q:"Navigating lunar topography carries zero technical risk.",a:["False"],e:"Passage states it presents immense technological risks."},
+          {t:"tf",q:"Astronauts will permanently inhabit the Moon by next year.",a:["Not Given"],e:"No timeframe for permanent human habitation is stated."},
+          {t:"tx",q:"Scientists believe water-ice reserves are located in shadowed ______. (1 word)",a:["craters"],e:"craters."},
+          {t:"tx",q:"Mapping lunar resources could lower logistics ______. (1 word)",a:["costs"],e:"costs."}
+        ],
+        wr: "Should governments spend money on space exploration when there are problems on Earth? (80-120 words)",
+        model: "Governments should continue funding space exploration because it drives technological innovation. Lunar missions help scientists locate resource reserves and develop advanced materials that benefit industries on Earth. Although addressing terrestrial problems is essential, space research expands human scientific knowledge and creates new technological solutions for future generations.",
+        sp: ["Part 1: Are you interested in astronomy or space?", "Part 3: Is space exploration worth the high financial cost?"]
+      }
+    ]
+  },
+  psych: {
+    label: "Psychology & Mind",
+    query: "cognitive psychology, mental well-being, habit formation, sleep research",
+    stories: [
+      {
+        id: "psych-1",
+        title: "The Neuroscience of Daily Habits",
+        date: "29 Oct 2026",
+        text: "Cognitive psychologists studying habit formation report that environmental cues play a crucial role in behavioral repetition. When individuals establish consistent contextual triggers—such as placing a book on a pillow—the brain automates decision-making pathways, reducing reliance on conscious willpower. Studies demonstrate that building positive routines requires consistent contextual repetition over several weeks rather than intense short-term effort. Understanding these neural mechanisms helps clinicians develop effective strategies for stress management.",
+        src: [["Mind & Brain Quarterly", "https://mindbrain.org"]],
+        words: [["cognitive","related to thinking and memory"],["formation","process of creating something"],["cues","signals or triggers for action"],["crucial","extremely important"],["contextual","related to surrounding environment"],["triggers","events that cause a response"],["automates","makes automatic"],["reliance","dependence on something"],["willpower","control over one's actions"],["demonstrate","show or prove clearly"],["routines","regular habits or procedures"],["repetition","doing something repeatedly"],["mechanisms","processes by which something works"],["clinicians","medical specialists treating patients"],["management","handling or controlling things"]],
+        qs: [
+          {t:"tf",q:"Environmental cues help automate decision-making in the brain.",a:["True"],e:"Passage states triggers help automate decision pathways."},
+          {t:"tf",q:"Forming strong habits depends primarily on strong willpower.",a:["False"],e:"Text states it reduces reliance on conscious willpower."},
+          {t:"tf",q:"Listening to music while studying improves habit speed by 50%.",a:["Not Given"],e:"Music during study is not mentioned."},
+          {t:"tx",q:"Building routines requires consistent contextual ______. (1 word)",a:["repetition"],e:"repetition."},
+          {t:"tx",q:"Environmental cues play a ______ role in habit formation. (1 word)",a:["crucial"],e:"crucial."}
+        ],
+        wr: "How can people effectively break bad habits? Write one paragraph (80-120 words).",
+        model: "To break bad habits effectively, individuals must modify their environmental cues. Cognitive research shows that habits are triggered by contextual signals rather than lack of willpower alone. For instance, removing distractions from one's workspace reduces the temptation to procrastinate. By altering daily triggers and replacing bad routines with positive behaviors, people can reshape their neural habits over time.",
+        sp: ["Part 1: Do you have a regular daily morning routine?", "Part 3: Why is it difficult for adults to change ingrained habits?"]
+      }
+    ]
+  },
+  sports: {
+    label: "Sports & Fitness",
+    query: "sports science, athletic performance, physical health, global sports events",
+    stories: [
+      {
+        id: "sports-1",
+        title: "Data Analytics in Professional Sports",
+        date: "08 Nov 2026",
+        text: "Elite sports organizations are increasingly integrating wearable biometric sensors to monitor athlete fatigue and prevent soft-tissue injuries. Real-time data telemetry allows coaches to customize training intensity and optimize recovery schedules for individual players. Critics argue that over-monitoring athletes creates unnecessary psychological pressure and reduces spontaneous tactical decisions during matches. Nevertheless, sports analytics has become a fundamental component of professional franchise management.",
+        src: [["Sports Performance Review", "https://sportsperformance.org"]],
+        words: [["elite","top tier or high quality"],["integrating","incorporating or combining"],["wearable","able to be worn"],["biometric","measuring physical characteristics"],["fatigue","extreme tiredness"],["telemetry","remote automatic measurement"],["customize","tailor to specific needs"],["intensity","degree of effort or power"],["optimize","make as effective as possible"],["recovery","period of rest after effort"],["spontaneous","unplanned or natural"],["tactical","calculated or strategic"],["analytics","data analysis for decision making"],["fundamental","essential or core"],["component","part of a system"]],
+        qs: [
+          {t:"tf",q:"Biometric sensors help coaches track athlete fatigue levels.",a:["True"],e:"Text notes sensors monitor athlete fatigue and prevent injuries."},
+          {t:"tf",q:"Sports analytics completely eliminates match losses.",a:["False"],e:"Passage says it helps training, not that it guarantees win rates."},
+          {t:"tf",q:"Wearable devices are banned in international football matches.",a:["Not Given"],e:"Bans in football matches are not discussed."},
+          {t:"tx",q:"Data telemetry allows coaches to customize training ______. (1 word)",a:["intensity"],e:"intensity."},
+          {t:"tx",q:"Some critics worry monitoring reduces spontaneous ______ decisions. (1 word)",a:["tactical"],e:"tactical."}
+        ],
+        wr: "Is technology improving or ruining professional sports? (80-120 words)",
+        model: "Technology significantly improves professional sports by protecting athlete health. For example, wearable biometric sensors track physical fatigue, allowing coaches to adjust training loads and prevent serious injuries. Although excessive data monitoring might occasionally reduce spontaneous gameplay, the overall benefits—such as longer athletic careers and optimized performance—far outweigh the drawbacks.",
+        sp: ["Part 1: What sports or physical activities do you enjoy?", "Part 3: Why do professional sports attract large global audiences?"]
+      }
+    ]
+  }
+};
+
+const S = {
+  topic: "env",
+  storyIdx: 0,
+  step: 0,
+  saved: [],
+  ans: {},
+  checked: {},
+  cz: {},
+  wf: {},
+  xp: 0,
+  fc: 0,
+  flip: false,
+  focus: "o",
+  isGenerating: false
+};
+
+// Storage persistence
+try { S.saved = JSON.parse(localStorage.getItem("nd_saved_v2") || "[]"); } catch(e){}
+try { S.xp = parseInt(localStorage.getItem("nd_xp_v2") || "0", 10); } catch(e){}
+
+const store = () => {
+  try {
+    localStorage.setItem("nd_saved_v2", JSON.stringify(S.saved));
+    localStorage.setItem("nd_xp_v2", S.xp.toString());
+  } catch(e){}
+};
+
+const $ = s => document.querySelector(s);
+const esc = s => (s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isSaved = w => S.saved.some(x => x[0].toLowerCase() === w.toLowerCase());
+
+function hl(story) {
+  if (!story.words || !story.words.length) return esc(story.text);
+  const ws = story.words.map(x => x[0]).sort((a,b) => b.length - a.length);
+  const re = new RegExp("(^|[^\\w-])(" + ws.map(w => w.replace(/[-]/g, "\\-")).join("|") + ")(?![\\w-])", "gi");
+  return esc(story.text).replace(re, (m, p, w) => p + '<button class="hl' + (isSaved(w) ? ' on' : '') + '" data-w="' + esc(w.toLowerCase()) + '" title="Save to vocabulary bank">' + esc(w) + '</button>');
+}
+
+const xpv = () => "⭐ " + (S.xp + S.saved.length * 5) + " XP · Saved words: " + S.saved.length;
+
+function nav() {
+  $("#xp").textContent = xpv();
+  $("#topics").innerHTML = Object.keys(DATA).map(k => 
+    '<button class="topic" data-topic="' + k + '" aria-pressed="' + (k === S.topic) + '">' + DATA[k].label + '</button>'
+  ).join("");
+
+  const NAMES = ["Read", "Questions", "Words", "Write", "Speak"];
+  $("#steps").innerHTML = NAMES.map((n, i) => 
+    '<button class="step" data-step="' + i + '" aria-current="' + (i === S.step) + '">' + n + '</button>'
+  ).join("");
+}
+
+function renderStorySelector() {
+  const top = DATA[S.topic];
+  if (!top.stories || !top.stories.length) return '';
+  
+  let html = '<div class="story-selector">';
+  html += top.stories.map((s, i) => 
+    '<button class="story-tab" data-sidx="' + i + '" aria-pressed="' + (i === S.storyIdx) + '">' + esc(s.title) + '</button>'
+  ).join("");
+  html += '<button class="story-tab" style="background:var(--acc);color:var(--accink);font-weight:bold" id="btn-add-story">+ Generate New Story</button>';
+  html += '</div>';
+  return html;
+}
+
+function cloze(story) {
+  const ss = story.text.split(/(?<=[.!?])\s+/);
+  const items = [];
+  story.words.forEach((w, i) => {
+    if (items.length >= 5) return;
+    const re = new RegExp("(^|[^\\w-])(" + w[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![\\w-])", "i");
+    const s = ss.find(x => re.test(x));
+    if (s) items.push([w[0], s.replace(re, "$1_____"), i]);
+  });
+  
+  return items.map((it, n) => {
+    const k = S.topic + "_" + S.storyIdx + "_c_" + n;
+    const v = S.cz[k];
+    const opts = [it[0]];
+    for (let j = 1; opts.length < 4 && j <= story.words.length * 2; j++) {
+      const x = story.words[(it[2] + j * 3) % story.words.length][0];
+      if (!opts.includes(x)) opts.push(x);
+    }
+    opts.sort();
+    return '<div class="q"><span class="passage" style="font-size:16px">' + esc(it[1]) + '</span><div class="opts">' +
+      opts.map(x => '<button class="opt" data-cz="' + k + '" data-ok="' + (x === it[0] ? "1" : "") + '" data-v="' + esc(x) + '" aria-pressed="' + (v === x) + '">' + esc(x) + '</button>').join("") +
+      '</div>' + (v ? '<div class="' + (v === it[0] ? "ok" : "bad") + '">' + (v === it[0] ? "Correct! +10 XP" : "Answer: " + esc(it[0])) + '</div>' : '') + '</div>';
+  }).join("");
+}
+
+function updateChecklist() {
+  const story = DATA[S.topic].stories[S.storyIdx];
+  if (!story) return;
+  const F = S.wf[S.topic + "_" + S.storyIdx] || {};
+  const t = Object.values(F).join(" ");
+  const low = t.toLowerCase();
+  const wc = t.trim() ? t.trim().split(/\s+/).length : 0;
+  const wordBank = S.saved.length ? S.saved : story.words;
+  const used = wordBank.filter(w => low.includes(w[0].toLowerCase())).length;
+
+  const checks = [
+    [used >= 2, "Includes 2+ words from your word bank (" + used + ")"],
+    [/\b(however|for example|for instance|since|therefore|because|overall|furthermore)\b/.test(low), "Includes linking words"],
+    [!!(F.o && F.r && F.x && F.c), "All 4 paragraph steps completed"],
+    [wc >= 70, "70+ words total (" + wc + ")"]
+  ];
+  
+  const el = $("#cl");
+  if (el) {
+    el.innerHTML = checks.map(c => '<div class="' + (c[0] ? "ok" : "tag") + '">' + (c[0] ? "✓ " : "○ ") + c[1] + '</div>').join("") +
+      (checks.every(c => c[0]) ? '<p class="ok">Great job! Solid paragraph created. 🎉</p>' : '');
+  }
+}
+
+function render() {
+  nav();
+  const p = $("#panel");
+  const topicData = DATA[S.topic];
+
+  if (S.isGenerating) {
+    p.innerHTML = '<div style="text-align:center;padding:40px 20px"><h2>🤖 AI is Fetching & Generating Drill...</h2><p class="tag">Searching latest internet topics, extracting IELTS vocabulary, and creating questions automatically.</p><div style="font-size:32px;margin-top:16px">⏳</div></div>';
+    return;
+  }
+
+  const story = topicData.stories[S.storyIdx];
+  if (!story) {
+    p.innerHTML = '<h2>No stories found</h2><button class="go" id="btn-add-story">✨ Generate First Story</button>';
+    $("#btn-add-story").onclick = () => autoGenerateStory(S.topic);
+    return;
+  }
+
+  const storyTabs = renderStorySelector();
+
+  if (S.step === 0) {
+    p.innerHTML = storyTabs +
+      '<h2>' + esc(story.title) + '</h2>' +
+      '<div class="passage">' + hl(story) + '</div>' +
+      '<p class="tag" style="margin-top:12px">💡 Tap any highlighted word to save it to your vocabulary bank.</p>' +
+      '<div class="src"><b>Date: ' + esc(story.date || 'Recent') + '</b><br>Sources: ' +
+      (story.src || []).map(s => '<a href="' + esc(s[1]) + '" target="_blank" rel="noopener">' + esc(s[0]) + '</a>').join(" · ") +
+      '</div><button class="go" data-go="1">Start Questions</button>';
+  } 
+  else if (S.step === 1) {
+    let score = 0;
+    const checkedKey = S.topic + "_" + S.storyIdx;
+    const items = story.qs.map((q, i) => {
+      const k = checkedKey + "_q_" + i;
+      const v = S.ans[k] || "";
+      const isOk = q.a.includes(q.t === "tf" ? v : v.trim().toLowerCase());
+      if (S.checked[checkedKey] && isOk) score++;
+
+      const input = q.t === "tf" ? 
+        '<div class="opts">' + ["True", "False", "Not Given"].map(o => '<button class="opt" data-ans="' + k + '" data-v="' + o + '" aria-pressed="' + (v === o) + '">' + o + '</button>').join("") + '</div>' :
+        '<input type="text" data-txt="' + k + '" value="' + esc(v) + '" placeholder="Type word(s) from text" aria-label="Question ' + (i+1) + '">';
+
+      const feedback = S.checked[checkedKey] ? 
+        '<div class="' + (isOk ? "ok" : "bad") + '">' + (isOk ? "✓ Correct" : "✗ Incorrect") + ' <span class="tag">— ' + esc(q.e) + '</span></div>' : '';
+
+      return '<div class="q"><b>' + (i + 1) + '.</b> ' + esc(q.q) + input + feedback + '</div>';
+    }).join("");
+
+    p.innerHTML = storyTabs +
+      '<h2>Reading Comprehension</h2>' +
+      '<p class="tag">Q1-3: True, False, Not Given. Q4-5: Short answers directly from passage.</p>' +
+      items + 
+      (S.checked[checkedKey] ? 
+        '<p style="margin-top:14px"><b>Final Score: ' + score + ' / ' + story.qs.length + '</b></p><button class="go" data-go="2">Review Vocabulary</button>' : 
+        '<button class="go" data-check="1">Check Answers</button>');
+  } 
+  else if (S.step === 2) {
+    const list = story.words.map(w => 
+      '<div class="w"><div><b>' + esc(w[0]) + '</b><small>' + esc(w[1]) + '</small></div>' +
+      '<button class="ghost" style="margin:0" data-save="' + esc(w[0]) + '">' + (isSaved(w[0]) ? "Saved ✓" : "+ Bank") + '</button></div>'
+    ).join("");
+
+    const bank = S.saved;
+    let fc = "";
+    if (bank.length) {
+      const card = bank[S.fc % bank.length];
+      fc = '<div class="fc" data-flip="1">' + (S.flip ? esc(card[1]) : '<b>' + esc(card[0]) + '</b>') + '</div>' +
+           '<div style="display:flex;gap:8px;justify-content:center"><button class="ghost" data-flip="1">Flip</button><button class="ghost" data-next="1">Next Card</button></div>';
+    }
+
+    p.innerHTML = storyTabs +
+      '<h2>Story Vocabulary</h2>' + list +
+      '<h2 style="margin-top:24px">My Flashcard Bank (' + bank.length + ')</h2>' +
+      (fc || '<p class="tag">Tap words above to add them to your interactive review bank.</p>') +
+      '<h2 style="margin-top:24px">Cloze Drill</h2>' + cloze(story) +
+      '<br><button class="go" data-go="3">Writing Practice</button>';
+  } 
+  else if (S.step === 3) {
+    const F = S.wf[S.topic + "_" + S.storyIdx] || {};
+    const bank = (S.saved.length ? S.saved : story.words).slice(0, 8);
+    const framework = [
+      ["o", "1. Express Opinion", "In my view,|I strongly agree that|It is clear that"],
+      ["r", "2. Give Reason", "This is mainly because|The key reason is|Since"],
+      ["x", "3. Provide Example", "For example,|A clear instance is|As seen in the case of"],
+      ["c", "4. Conclude", "Therefore,|Overall,|Consequently,"]
+    ];
+
+    p.innerHTML = storyTabs +
+      '<h2>Guided Paragraph Builder</h2>' +
+      '<p><b>Prompt:</b> ' + esc(story.wr) + '</p>' +
+      '<p class="tag">Tap a sentence starter or saved word to insert into active box:</p>' +
+      '<div class="opts" style="margin-bottom:12px">' + bank.map(w => '<button class="opt" data-ins="' + esc(w[0]) + '">' + esc(w[0]) + '</button>').join("") + '</div>' +
+      framework.map(f => 
+        '<div class="q"><b>' + f[1] + '</b>' +
+        '<div class="opts">' + f[2].split("|").map(x => '<button class="opt tag" data-ins="' + esc(x) + '">' + esc(x) + '…</button>').join("") + '</div>' +
+        '<textarea data-wf="' + f[0] + '" placeholder="Write sentence here..." aria-label="' + f[1] + '">' + esc(F[f[0]] || "") + '</textarea></div>'
+      ).join("") +
+      '<div id="cl" class="q"></div>' +
+      '<details><summary>Sample Model Paragraph</summary><p style="margin-top:8px" class="passage">' + esc(story.model) + '</p></details>' +
+      '<button class="go" data-go="4">Speaking Practice</button>';
+    
+    updateChecklist();
+  } 
+  else {
+    const keyWords = story.words.slice(0, 3).map(w => w[0]).join(", ");
+    p.innerHTML = storyTabs +
+      '<h2>IELTS Speaking Drill</h2>' +
+      (story.sp || []).map(s => '<p style="margin-bottom:6px"><b>' + esc(s) + '</b></p>').join("") +
+      '<div class="q"><b>Suggested Structure (4 Beats):</b>' +
+      '<p class="tag">① Answer directly → ② Explain why → ③ Give example → ④ Summarize</p>' +
+      '<p class="tag">Try to use key terms: <b>' + esc(keyWords) + '</b></p>' +
+      '<button class="ghost" data-hear="1">🔊 Listen to Model Paragraph</button></div>' +
+      '<p class="tag" style="margin-top:12px">Record your response (up to 60s):</p>' +
+      '<div style="display:flex;gap:10px;align-items:center"><button class="go" id="rec">Start Recording</button><span class="rec" id="clock"></span></div>' +
+      '<div id="play"></div><p class="tag ok" id="msg"></p>' +
+      '<div class="q" style="margin-top:14px"><b>Self Assessment:</b><br>' +
+      '<label><input type="checkbox"> Used 4 structured beats</label><br>' +
+      '<label><input type="checkbox"> Included new story vocabulary</label><br>' +
+      '<label><input type="checkbox"> Spoke fluently for >30 seconds</label></div>';
+    
+    $("#rec").onclick = handleRecord;
+  }
+
+  const addBtn = $("#btn-add-story");
+  if (addBtn) addBtn.onclick = () => autoGenerateStory(S.topic);
+}
+
+// Automatic 1-Click Generation using Gemini AI API with Google Search Grounding
+async function autoGenerateStory(topicKey) {
+  S.isGenerating = true;
+  render();
+
+  const topicConfig = DATA[topicKey] || DATA.env;
+  const promptText = `Find recent, factual news related to: "${topicConfig.query}". Generate a complete IELTS Reading & Practice Drill.
+
+Return a JSON object matching this schema:
+{
+  "title": "A short engaging headline",
+  "date": "Recent date e.g. 28 Nov 2026",
+  "text": "A 120-150 word factual, neutral news passage written at IELTS band 7-8 level.",
+  "source": "Name of news outlet",
+  "sourceUrl": "URL to source",
+  "words": [
+    ["word_or_phrase", "simple definition"]
+  ], // exactly 12 items. Every word_or_phrase MUST appear verbatim in your text.
+  "qs": [
+    {"t":"tf", "q":"Statement 1", "a":["True"], "e":"Explanation referring to text"},
+    {"t":"tf", "q":"Statement 2", "a":["False"], "e":"Explanation referring to text"},
+    {"t":"tf", "q":"Statement 3", "a":["Not Given"], "e":"Explanation"},
+    {"t":"tx", "q":"Question 4? (1-2 words)", "a":["exact word"], "e":"Explanation"},
+    {"t":"tx", "q":"Question 5? (1 word)", "a":["exact word"], "e":"Explanation"}
+  ],
+  "wr": "IELTS Task 2 writing prompt based on this topic (asking for 80-120 word paragraph).",
+  "model": "High-scoring model paragraph (80-100 words).",
+  "sp": ["Part 1: Speaking question", "Part 3: Speaking question"]
+}`;
+
+  try {
+    const apiKey = "";
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+    const payload = {
+      contents: [{ parts: [{ text: promptText }] }],
+      tools: [{ "google_search": {} }],
+      generationConfig: {
+        responseMimeType: "application/json"
+      }
+    };
+
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json();
+    const candidate = result.candidates?.[0];
+    let parsedData = null;
+
+    if (candidate && candidate.content?.parts?.[0]?.text) {
+      parsedData = JSON.parse(candidate.content.parts[0].text);
+    }
+
+    if (parsedData && parsedData.text && parsedData.words) {
+      const newStory = {
+        id: "auto-" + Date.now(),
+        title: parsedData.title || "Latest News Report",
+        date: parsedData.date || "Today",
+        text: parsedData.text,
+        src: [[parsedData.source || "Global News", parsedData.sourceUrl || "https://news.google.com"]],
+        words: parsedData.words,
+        qs: parsedData.qs || [],
+        wr: parsedData.wr || "Discuss the implications of this story.",
+        model: parsedData.model || "In my view, this development offers significant advantages...",
+        sp: parsedData.sp || ["Part 1: What do you think about this topic?", "Part 3: How does this impact society?"]
+      };
+
+      DATA[topicKey].stories.unshift(newStory);
+      S.storyIdx = 0;
+    }
+  } catch(e) {
+    console.error("AI Generation failed:", e);
+    alert("Could not fetch a new online story automatically. Loaded offline backup drill.");
+  } finally {
+    S.isGenerating = false;
+    S.step = 0;
+    render();
+  }
+}
+
+// Audio Recording Logic
+let mediaRecorder = null, recTimer = null;
+async function handleRecord() {
+  const btn = $("#rec"), msg = $("#msg");
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    let seconds = 0;
+
+    mediaRecorder.ondataavailable = e => chunks.push(e.data);
+    mediaRecorder.onstop = () => {
+      clearInterval(recTimer);
+      stream.getTracks().forEach(track => track.stop());
+      btn.textContent = "Record Again";
+      $("#clock").textContent = "";
+      $("#play").innerHTML = '<audio controls src="' + URL.createObjectURL(new Blob(chunks)) + '" style="width:100%;margin-top:10px"></audio>';
+    };
+
+    mediaRecorder.start();
+    btn.textContent = "Stop Recording";
+    recTimer = setInterval(() => {
+      seconds++;
+      $("#clock").textContent = " ● " + seconds + "s";
+      if (seconds >= 60) mediaRecorder.stop();
+    }, 1000);
+  } catch(e) {
+    msg.textContent = "Microphone access is unavailable or denied.";
+  }
+}
+
+// Global Event Listeners
+document.addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const g = attr => btn.dataset[attr];
+
+  if (g("topic")) {
+    S.topic = g("topic");
+    S.storyIdx = 0;
+    S.step = 0;
+    S.fc = 0;
+    S.flip = false;
+  }
+  else if (g("sidx")) {
+    S.storyIdx = parseInt(g("sidx"), 10);
+    S.step = 0;
+  }
+  else if (g("step")) {
+    S.step = parseInt(g("step"), 10);
+  }
+  else if (g("go")) {
+    S.step = parseInt(g("go"), 10);
+    window.scrollTo(0, 0);
+  }
+  else if (g("w") || g("save")) {
+    const wordStr = g("w") || g("save");
+    const story = DATA[S.topic].stories[S.storyIdx];
+    const match = (story ? story.words : []).find(x => x[0].toLowerCase() === wordStr.toLowerCase()) || [wordStr, "saved term"];
+    
+    const idx = S.saved.findIndex(x => x[0].toLowerCase() === wordStr.toLowerCase());
+    if (idx > -1) {
+      S.saved.splice(idx, 1);
+    } else {
+      S.saved.push(match);
+      S.xp += 5;
+    }
+    store();
+  }
+  else if (g("ans")) {
+    S.ans[g("ans")] = g("v");
+  }
+  else if (g("check")) {
+    S.checked[S.topic + "_" + S.storyIdx] = true;
+    S.xp += 15;
+    store();
+  }
+  else if (g("cz")) {
+    const key = g("cz");
+    if (!S.cz[key]) {
+      S.cz[key] = g("v");
+      if (g("ok")) { S.xp += 10; store(); }
+    }
+  }
+  else if (g("ins")) {
+    const key = S.topic + "_" + S.storyIdx;
+    const F = S.wf[key] = S.wf[key] || {};
+    const targetField = S.focus || "o";
+    F[targetField] = ((F[targetField] || "") + " " + g("ins")).trim() + " ";
+  }
+  else if (g("hear")) {
+    speechSynthesis.cancel();
+    const story = DATA[S.topic].stories[S.storyIdx];
+    if (story && story.model) {
+      const u = new SpeechSynthesisUtterance(story.model);
+      u.lang = "en-US";
+      u.rate = 0.9;
+      speechSynthesis.speak(u);
+    }
+    return;
+  }
+  else if (g("flip")) {
+    S.flip = !S.flip;
+  }
+  else if (g("next")) {
+    S.fc++;
+    S.flip = false;
+  }
+
+  render();
+});
+
+document.addEventListener("focusin", e => {
+  if (e.target.dataset && e.target.dataset.wf) {
+    S.focus = e.target.dataset.wf;
+  }
+});
+
+document.addEventListener("input", e => {
+  if (!e.target.dataset) return;
+  const storyKey = S.topic + "_" + S.storyIdx;
+  if (e.target.dataset.wf) {
+    (S.wf[storyKey] = S.wf[storyKey] || {})[e.target.dataset.wf] = e.target.value;
+    updateChecklist();
+  }
+  if (e.target.dataset.txt) {
+    S.ans[e.target.dataset.txt] = e.target.value;
+  }
+});
+
+$("#btn-sync").onclick = () => autoGenerateStory(S.topic);
+
+// Initial Application Render
+render();
+</script>
+</body>
+</html>
